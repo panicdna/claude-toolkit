@@ -1,0 +1,30 @@
+{
+  "name": "claude-toolkit",
+  "owner": {
+    "name": "panicdna",
+    "url": "https://github.com/panicdna"
+  },
+  "metadata": {
+    "description": "Claude Code subagents, each individually installable as a plugin.",
+    "version": "1.0.0"
+  },
+  "plugins": [
+    {
+      "name": "agent-code-reviewer",
+      "description": "Reviews source code for correctness, security, performance, and maintainability. Prioritizes findings by severity and reports filename, line, reason, and suggested fix.",
+      "source": "./dist/plugins/agent-code-reviewer",
+      "strict": false,
+      "agents": [
+        "./agents/code-reviewer.md"
+      ],
+      "category": "agents",
+      "keywords": [
+        "agents",
+        "code-review",
+        "review",
+        "quality",
+        "security"
+      ]
+    }
+  ]
+}
