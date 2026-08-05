@@ -1,7 +1,9 @@
 # claude-toolkit
 
 A [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin marketplace of
-**subagents** — no skills, just agents — each individually installable as a plugin.
+**subagents**, each individually installable as a plugin. The repository also carries a
+single minimal **skill** (`skills/toolkit-hello/`) so that both component kinds are present
+— useful when checking that a catalog detects and gates skills and agents independently.
 
 Structured after [`agent-toolkit`](https://github.com/panicdna/agent-toolkit): a
 top-level `agents/` folder holds the source agent definitions, `dist/plugins/`
@@ -34,6 +36,16 @@ automatically when a review is warranted.
 | ------ | ----- | ------------ |
 | `agent-code-reviewer` | `code-reviewer` | Reviews code for correctness, security, performance, and maintainability; prioritizes findings by severity and reports filename, line, reason, and suggested fix. |
 
+## Skills
+
+| Skill | What it does |
+| ----- | ------------ |
+| `toolkit-hello` | Minimal example skill. Greets and names its origin repository — deliberately trivial so a failure points at the registration pipeline, not at the skill. |
+
+It lives at `skills/toolkit-hello/SKILL.md`, a standard skill location, so catalogs that scan
+for `skills/<slug>/SKILL.md` pick it up. It is **not** published as a marketplace plugin — the
+`plugins` list in `marketplace.json` stays agent-only.
+
 ## Repository structure
 
 ```
@@ -47,6 +59,9 @@ claude-toolkit/
 │       └── agent-code-reviewer/                # one plugin per agent
 │           └── agents/
 │               └── code-reviewer.md
+├── skills/                                     # standard skill location
+│   └── toolkit-hello/
+│       └── SKILL.md
 ├── README.md
 └── LICENSE
 ```
