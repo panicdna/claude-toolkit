@@ -5,8 +5,8 @@
     "url": "https://github.com/panicdna"
   },
   "metadata": {
-    "description": "Claude Code subagents, each individually installable as a plugin.",
-    "version": "1.0.0"
+    "description": "Claude Code components — a subagent, an event hook and an MCP server — each individually installable as a plugin.",
+    "version": "1.1.0"
   },
   "plugins": [
     {
@@ -24,6 +24,34 @@
         "review",
         "quality",
         "security"
+      ]
+    },
+    {
+      "name": "hook-session-banner",
+      "description": "A single SessionStart event hook that prints a banner into the session context. Minimal by design, so a missing banner points at the install path rather than at the hook.",
+      "source": "./dist/plugins/hook-session-banner",
+      "strict": false,
+      "hooks": "./hooks/hooks.json",
+      "category": "hooks",
+      "keywords": [
+        "hooks",
+        "sessionstart",
+        "banner",
+        "example"
+      ]
+    },
+    {
+      "name": "mcp-toolkit-echo",
+      "description": "A dependency-free stdio MCP server exposing one `echo` tool. Requires Node.js on PATH. Used to verify that MCP servers install, connect and answer tool calls.",
+      "source": "./dist/plugins/mcp-toolkit-echo",
+      "strict": false,
+      "mcpServers": "./.mcp.json",
+      "category": "mcp",
+      "keywords": [
+        "mcp",
+        "stdio",
+        "echo",
+        "example"
       ]
     }
   ]

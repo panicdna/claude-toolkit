@@ -1,14 +1,24 @@
 # claude-toolkit
 
-A [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin marketplace of
-**subagents**, each individually installable as a plugin. The repository also carries a
-single minimal **skill** (`skills/toolkit-hello/`) so that both component kinds are present
-— useful when checking that a catalog detects and gates skills and agents independently.
+A [Claude Code](https://docs.claude.com/en/docs/claude-code) plugin marketplace that carries
+**one of each component kind** — a skill, an agent, an event hook and an MCP server — so that
+an installation path can be exercised end to end for every kind. Each one is deliberately
+trivial: when something fails, the failure is in the install or registration pipeline, not in
+the component's own logic.
 
-Structured after [`agent-toolkit`](https://github.com/panicdna/agent-toolkit): a
-top-level `agents/` folder holds the source agent definitions, `dist/plugins/`
-packages each one as a standalone plugin, and `.claude-plugin/marketplace.json`
-ties them together so Claude Code can install any of them by name.
+Structured after [`agent-toolkit`](https://github.com/panicdna/agent-toolkit): top-level
+`agents/` and `skills/` folders hold source definitions, `dist/plugins/` packages each
+component as a standalone plugin, and `.claude-plugin/marketplace.json` ties them together so
+Claude Code can install any of them by name.
+
+## What's inside
+
+| Kind          | Component               | Plugin                | Installs with               |
+| ------------- | ----------------------- | --------------------- | --------------------------- |
+| Skill         | `toolkit-hello`         | — (not a plugin)      | `npx skills add`            |
+| Agent         | `code-reviewer`         | `agent-code-reviewer` | `/plugin install`           |
+| Hook          | `SessionStart`          | `hook-session-banner` | `/plugin install`           |
+| MCP server    | `toolkit-echo`          | `mcp-toolkit-echo`    | `/plugin install`           |
 
 ## Installation
 
@@ -17,24 +27,19 @@ Inside a Claude Code session:
 ```
 /plugin marketplace add panicdna/claude-toolkit
 /plugin install agent-code-reviewer
+/plugin install hook-session-banner
+/plugin install mcp-toolkit-echo
 ```
 
-To update or remove later:
+The terminal equivalents are `claude plugin marketplace add panicdna/claude-toolkit` and
+`claude plugin install <plugin>@claude-toolkit`. To update or remove later, use
+`/plugin update <plugin>` and `/plugin uninstall <plugin>`.
 
+The skill is not a plugin — install it separately:
+
+```bash
+npx skills add panicdna/claude-toolkit
 ```
-/plugin update agent-code-reviewer
-/plugin uninstall agent-code-reviewer
-```
-
-Once installed, invoke the agent the way you would any subagent — for example,
-ask Claude to "use the code-reviewer agent on my changes," or let it delegate
-automatically when a review is warranted.
-
-## Agents
-
-| Plugin | Agent | What it does |
-| ------ | ----- | ------------ |
-| `agent-code-reviewer` | `code-reviewer` | Reviews code for correctness, security, performance, and maintainability; prioritizes findings by severity and reports filename, line, reason, and suggested fix. |
 
 ## Skills
 
@@ -43,41 +48,122 @@ automatically when a review is warranted.
 | `toolkit-hello` | Minimal example skill. Greets and names its origin repository — deliberately trivial so a failure points at the registration pipeline, not at the skill. |
 
 It lives at `skills/toolkit-hello/SKILL.md`, a standard skill location, so catalogs that scan
-for `skills/<slug>/SKILL.md` pick it up. It is **not** published as a marketplace plugin — the
-`plugins` list in `marketplace.json` stays agent-only.
+for `skills/<slug>/SKILL.md` pick it up. It is **not** published as a marketplace plugin.
+
+## Agents
+
+| Plugin | Agent | What it does |
+| ------ | ----- | ------------ |
+| `agent-code-reviewer` | `code-reviewer` | Reviews code for correctness, security, performance, and maintainability; prioritizes findings by severity and reports filename, line, reason, and suggested fix. |
+
+Once installed, invoke the agent the way you would any subagent — for example, ask Claude to
+"use the code-reviewer agent on my changes," or let it delegate automatically when a review is
+warranted.
+
+## Hooks
+
+| Plugin | Event | What it does |
+| ------ | ----- | ------------ |
+| `hook-session-banner` | `SessionStart` | Prints a one-line banner into the session context. |
+
+The manifest is `dist/plugins/hook-session-banner/hooks/hooks.json` and declares exactly one
+event. Its command uses `${CLAUDE_PLUGIN_ROOT}` so the script resolves regardless of where the
+plugin is installed.
+
+**Verifying it:** start a session after installing and the context contains
+`claude-toolkit: the session-banner hook is installed and running.` The script can also be run
+directly — it prints the same JSON on stdout and nothing else.
+
+## MCP servers
+
+| Plugin | Server | What it does |
+| ------ | ------ | ------------ |
+| `mcp-toolkit-echo` | `toolkit-echo` | Exposes one `echo` tool that returns the text it was given, prefixed with the server name. |
+
+`dist/plugins/mcp-toolkit-echo/mcp/toolkit-echo-server.mjs` is a dependency-free stdio server
+— plain JSON-RPC 2.0 on stdin/stdout, no MCP SDK, no `npm install`. It needs **Node.js on
+`PATH`** and nothing else.
+
+**Verifying it:** after installing, `/mcp` lists `toolkit-echo` as connected and the `echo`
+tool is available. Without Claude Code, drive it by hand:
+
+```bash
+printf '%s\n' \
+ '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"0"}}}' \
+ '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+ '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"echo","arguments":{"text":"hi"}}}' \
+ | node dist/plugins/mcp-toolkit-echo/mcp/toolkit-echo-server.mjs
+```
+
+The third response is `toolkit-echo: hi`.
 
 ## Repository structure
 
 ```
 claude-toolkit/
 ├── .claude-plugin/
-│   └── marketplace.json                       # marketplace manifest (lists every plugin)
+│   └── marketplace.json                        # marketplace manifest (lists every plugin)
 ├── agents/                                     # source agent definitions
 │   └── code-reviewer.md
-├── dist/
-│   └── plugins/
-│       └── agent-code-reviewer/                # one plugin per agent
-│           └── agents/
-│               └── code-reviewer.md
 ├── skills/                                     # standard skill location
 │   └── toolkit-hello/
 │       └── SKILL.md
+├── dist/
+│   └── plugins/                                # one plugin per component
+│       ├── agent-code-reviewer/
+│       │   └── agents/
+│       │       └── code-reviewer.md
+│       ├── hook-session-banner/
+│       │   └── hooks/
+│       │       ├── hooks.json                  # the only copy — see below
+│       │       └── scripts/
+│       │           └── session-banner.sh
+│       └── mcp-toolkit-echo/
+│           ├── .mcp.json                       # the only copy — see below
+│           └── mcp/
+│               └── toolkit-echo-server.mjs
 ├── README.md
 └── LICENSE
 ```
 
-Each plugin entry in `marketplace.json` uses the `agents:` key (rather than
-`skills:` or `commands:`) and points its `source` at a folder under
-`dist/plugins/` that contains only an `agents/` directory — no `plugin.json` is
-required for an agent-only plugin.
+Each plugin entry in `marketplace.json` points its `source` at a folder under `dist/plugins/`
+that contains **only** its own component, and names the component with the matching key
+(`agents:`, `hooks:`, `mcpServers:`). No `plugin.json` is required. Isolation matters here:
+a plugin whose `source` were `./` would drag along every other component in the repository,
+which would defeat the point of installing one kind at a time.
 
-## Adding another agent
+### Why hooks and MCP live only under `dist/`
 
-1. Drop the agent definition in `agents/<name>.md` (standard Claude Code
-   subagent frontmatter: `name`, `description`, `tools`, `model`).
+Agents and skills are detected **per file** under known directories (`agents/`, `skills/`), and
+`dist/plugins/…` is not one of them — so the `dist/` copy of an agent is packaging only and is
+never counted twice.
+
+Hooks and MCP servers are the opposite: one manifest declares N components, and catalogs match
+*any* path ending in `hooks/hooks.json` or `.mcp.json`, with no directory allowlist. A source
+copy at the repository root **plus** a `dist/` copy would therefore be detected twice and every
+event or server counted twice. Keep exactly one copy of each manifest.
+
+## Adding another component
+
+**Agent**
+
+1. Drop the definition in `agents/<name>.md` (standard subagent frontmatter: `name`,
+   `description`, `tools`, `model`).
 2. Copy it to `dist/plugins/agent-<name>/agents/<name>.md`.
-3. Append a plugin entry to `.claude-plugin/marketplace.json` with an `agents:`
-   list pointing at `./agents/<name>.md`.
+3. Append a plugin entry with an `agents:` list pointing at `./agents/<name>.md`.
+
+**Hook**
+
+1. Create `dist/plugins/hook-<name>/hooks/hooks.json` — one copy only, see above.
+2. Put scripts under `hooks/scripts/` and reference them as
+   `${CLAUDE_PLUGIN_ROOT}/hooks/scripts/<script>.sh`. Make them executable.
+3. Append a plugin entry with `"hooks": "./hooks/hooks.json"`.
+
+**MCP server**
+
+1. Create `dist/plugins/mcp-<name>/.mcp.json` — one copy only, see above.
+2. Reference the server executable through `${CLAUDE_PLUGIN_ROOT}`.
+3. Append a plugin entry with `"mcpServers": "./.mcp.json"`.
 
 ## License
 
