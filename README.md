@@ -13,12 +13,22 @@ Claude Code can install any of them by name.
 
 ## What's inside
 
-| Kind          | Component               | Plugin                | Installs with               |
-| ------------- | ----------------------- | --------------------- | --------------------------- |
-| Skill         | `toolkit-hello`         | — (not a plugin)      | `npx skills add`            |
-| Agent         | `code-reviewer`         | `agent-code-reviewer` | `/plugin install`           |
-| Hook          | `SessionStart`          | `hook-session-banner` | `/plugin install`           |
-| MCP server    | `toolkit-echo`          | `mcp-toolkit-echo`    | `/plugin install`           |
+| Kind          | Component               | Plugin                | Installs with                        |
+| ------------- | ----------------------- | --------------------- | ------------------------------------ |
+| Skill         | `toolkit-hello`         | `skill-toolkit-hello` | `/plugin install` or `npx skills add` |
+| Agent         | `code-reviewer`         | `agent-code-reviewer` | `/plugin install`                    |
+| Hook          | `SessionStart`          | `hook-session-banner` | `/plugin install`                    |
+| MCP server    | `toolkit-echo`          | `mcp-toolkit-echo`    | `/plugin install`                    |
+
+Every plugin installs **exactly one** component of **one** kind — verified with
+`claude plugin details <plugin>`, which reports the component inventory:
+
+```
+skill-toolkit-hello  Skills (1) toolkit-hello · Agents (0) · Hooks (0) · MCP servers (0)
+agent-code-reviewer  Skills (0) · Agents (1) code-reviewer · Hooks (0) · MCP servers (0)
+hook-session-banner  Skills (0) · Agents (0) · Hooks (1) SessionStart · MCP servers (0)
+mcp-toolkit-echo     Skills (0) · Agents (0) · Hooks (0) · MCP servers (1) toolkit-echo
+```
 
 ## Installation
 
@@ -26,6 +36,7 @@ Inside a Claude Code session:
 
 ```
 /plugin marketplace add panicdna/claude-toolkit
+/plugin install skill-toolkit-hello
 /plugin install agent-code-reviewer
 /plugin install hook-session-banner
 /plugin install mcp-toolkit-echo
@@ -35,20 +46,25 @@ The terminal equivalents are `claude plugin marketplace add panicdna/claude-tool
 `claude plugin install <plugin>@claude-toolkit`. To update or remove later, use
 `/plugin update <plugin>` and `/plugin uninstall <plugin>`.
 
-The skill is not a plugin — install it separately:
+The skill has a second, plugin-free install path — the standalone skills CLI:
 
 ```bash
 npx skills add panicdna/claude-toolkit
 ```
 
+That command reads `skills/toolkit-hello/` at the repository root. Both paths install the same
+skill; they exist side by side so either can be exercised.
+
 ## Skills
 
-| Skill | What it does |
-| ----- | ------------ |
-| `toolkit-hello` | Minimal example skill. Greets and names its origin repository — deliberately trivial so a failure points at the registration pipeline, not at the skill. |
+| Plugin | Skill | What it does |
+| ------ | ----- | ------------ |
+| `skill-toolkit-hello` | `toolkit-hello` | Minimal example skill. Greets and names its origin repository — deliberately trivial so a failure points at the registration pipeline, not at the skill. |
 
-It lives at `skills/toolkit-hello/SKILL.md`, a standard skill location, so catalogs that scan
-for `skills/<slug>/SKILL.md` pick it up. It is **not** published as a marketplace plugin.
+The source of truth is `skills/toolkit-hello/SKILL.md`, a standard skill location, so catalogs
+that scan for `skills/<slug>/SKILL.md` and `npx skills add` both pick it up. The plugin
+installs from its own copy under `dist/plugins/skill-toolkit-hello/` — see below for why that
+copy is *not* stored in a `skills/` subfolder.
 
 ## Agents
 
@@ -110,6 +126,9 @@ claude-toolkit/
 │       └── SKILL.md
 ├── dist/
 │   └── plugins/                                # one plugin per component
+│       ├── skill-toolkit-hello/
+│       │   └── toolkit-hello/                  # NOT skills/ — see below
+│       │       └── SKILL.md
 │       ├── agent-code-reviewer/
 │       │   └── agents/
 │       │       └── code-reviewer.md
@@ -134,7 +153,7 @@ which would defeat the point of installing one kind at a time.
 
 ### Why hooks and MCP live only under `dist/`
 
-Agents and skills are detected **per file** under known directories (`agents/`, `skills/`), and
+Agents are detected **per file** under known directories (`agents/`, `.claude/agents/`), and
 `dist/plugins/…` is not one of them — so the `dist/` copy of an agent is packaging only and is
 never counted twice.
 
@@ -143,7 +162,34 @@ Hooks and MCP servers are the opposite: one manifest declares N components, and 
 copy at the repository root **plus** a `dist/` copy would therefore be detected twice and every
 event or server counted twice. Keep exactly one copy of each manifest.
 
+### Why the skill's plugin copy is not under `skills/`
+
+Skills sit between the two. They are detected per file, but the allowlist is not fixed: on top
+of the standard prefixes (`skills/`, `.claude/skills/`, …), catalogs also honour
+`<source>/skills/<slug>/SKILL.md` for every `source` declared in `marketplace.json`. Storing
+the plugin copy at `dist/plugins/skill-toolkit-hello/skills/toolkit-hello/SKILL.md` would
+therefore match twice — once at the root, once through the declared source — and a repository
+with two `SKILL.md` files registers as a **bundle** rather than a single skill.
+
+Naming the folder `toolkit-hello/` instead of `skills/toolkit-hello/` sidesteps that rule while
+staying a valid plugin: the `skills:` key in the plugin entry points at the folder explicitly,
+so no directory-name convention has to be relied on. `claude plugin details skill-toolkit-hello`
+confirms it loads (`Skills (1) toolkit-hello`).
+
+The obvious alternative — `"source": "./"` with `"skills": ["./skills/toolkit-hello/"]` — avoids
+the duplicate too, but the plugin root becomes the repository root, so Claude Code also
+auto-discovers `agents/` and the plugin ships the `code-reviewer` agent alongside the skill
+(measured: `Skills (1) · Agents (1)`). That defeats installing one kind at a time.
+
 ## Adding another component
+
+**Skill**
+
+1. Drop the skill in `skills/<slug>/SKILL.md` (frontmatter needs a non-empty `name` and
+   `description`). This copy is what `npx skills add` and catalog scans read.
+2. Copy it to `dist/plugins/skill-<slug>/<slug>/SKILL.md` — note the folder is *not* named
+   `skills/`, see above.
+3. Append a plugin entry with `"skills": ["./<slug>/"]`.
 
 **Agent**
 

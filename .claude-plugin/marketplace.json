@@ -10,6 +10,21 @@
   },
   "plugins": [
     {
+      "name": "skill-toolkit-hello",
+      "description": "Minimal example skill. Greets and names its origin repository — deliberately trivial, so a failure points at the install path rather than at the skill.",
+      "source": "./dist/plugins/skill-toolkit-hello",
+      "strict": false,
+      "skills": [
+        "./toolkit-hello/"
+      ],
+      "category": "skills",
+      "keywords": [
+        "skills",
+        "hello",
+        "example"
+      ]
+    },
+    {
       "name": "agent-code-reviewer",
       "description": "Reviews source code for correctness, security, performance, and maintainability. Prioritizes findings by severity and reports filename, line, reason, and suggested fix.",
       "source": "./dist/plugins/agent-code-reviewer",
