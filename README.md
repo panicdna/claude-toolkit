@@ -11,6 +11,29 @@ Structured after [`agent-toolkit`](https://github.com/panicdna/agent-toolkit): t
 component as a standalone plugin, and `.claude-plugin/marketplace.json` ties them together so
 Claude Code can install any of them by name.
 
+## Relationship to `claude-toolkit-all`
+
+[`claude-toolkit-all`](https://github.com/panicdna/claude-toolkit-all) ships the *same four
+components* inside a **single plugin**, so one `/plugin install` brings all of them. Same
+components, different packaging:
+
+| | `claude-toolkit` (this repo) | `claude-toolkit-all` |
+| --- | --- | --- |
+| Plugins | 4, one per kind | 1, carrying all four |
+| Install | `/plugin install agent-code-reviewer`, … | `/plugin install claude-toolkit-all` |
+| Layout | components under `dist/plugins/<plugin>/` | components at the repository root |
+| Good for | testing one kind in isolation | testing that a single plugin can carry every kind |
+
+The two shapes cannot live in one repository — see
+[Why hooks and MCP live only under `dist/`](#why-hooks-and-mcp-live-only-under-dist) for the
+mechanics. In short, a component manifest resolves its own paths through
+`${CLAUDE_PLUGIN_ROOT}`, so the same file cannot serve both an isolated plugin root and the
+repository root, and duplicating the manifests makes catalogs count every component twice.
+
+> **Note:** the component names are identical in both repositories (`toolkit-hello`,
+> `code-reviewer`, `SessionStart`, `toolkit-echo`) — that is what makes them comparable.
+> Install one or the other, not both at once, or the names collide.
+
 ## What's inside
 
 | Kind          | Component               | Plugin                | Installs with                        |
